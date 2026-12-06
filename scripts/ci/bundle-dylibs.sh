@@ -15,15 +15,18 @@ is_system() { [[ "$1" == /usr/lib/* || "$1" == /System/* ]]; }
 
 resolve() {
   local dep="$1" rel base d f
+  base="$(basename "$dep")"
+  if [[ -f "$LIB/$base" ]]; then echo "$LIB/$base"; return; fi       # already bundled
   if [[ "$dep" == /* && -f "$dep" ]]; then echo "$dep"; return; fi
   rel="${dep#@rpath/}"; rel="${rel#@loader_path/}"; rel="${rel#@executable_path/}"
   for d in "${SEARCH[@]}"; do
     if [[ -f "$d/$rel" ]]; then echo "$d/$rel"; return; fi
   done
-  base="$(basename "$dep")"
   for d in "${SEARCH[@]}"; do
-    f="$(find -L "$d" -name "$base" -type f 2>/dev/null | head -1)"
-    if [[ -n "$f" ]]; then echo "$f"; return; fi
+    if [[ -f "$d/$base" ]]; then echo "$d/$base"; return; fi
+  done
+  for f in "$(brew --prefix)"/opt/*/lib/"$base"; do                     # any Homebrew package
+    if [[ -f "$f" ]]; then echo "$f"; return; fi
   done
   return 1
 }
@@ -39,7 +42,7 @@ fix() {
     if [[ "$dep" == "@rpath/$base" && -f "$LIB/$base" ]]; then continue; fi
     real="$(resolve "$dep")" || { echo "ERROR: cannot resolve $dep (needed by $file)"; exit 1; }
     base="$(basename "$real")"
-    if [[ ! -f "$LIB/$base" ]]; then
+    if [[ "$real" != "$LIB/$base" ]]; then
       cp -L "$real" "$LIB/$base"
       chmod u+w "$LIB/$base"
       install_name_tool -id "@rpath/$base" "$LIB/$base" 2>/dev/null
