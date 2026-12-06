@@ -1,0 +1,36 @@
+name: Build engine
+
+# Builds the headless qBittorrent engine for Apple Silicon and publishes it as a
+# GitHub release asset, which scripts/build-app.sh downloads into the app.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ENGINE_VERSION
+      - scripts/ci/build-engine.sh
+      - .github/workflows/engine.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build engine
+        run: scripts/ci/build-engine.sh
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="engine-$(cat ENGINE_VERSION)"
+          FILE="$(ls engine/qbittorrent-nox-*-macos-arm64.tar.gz)"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "Engine $(cat ENGINE_VERSION)" \
+              --notes "Headless qBittorrent engine for Apple Silicon, bundled into BetterTorrent. Sources and licences are inside the archive."
+          gh release upload "$TAG" "$FILE" --clobber
