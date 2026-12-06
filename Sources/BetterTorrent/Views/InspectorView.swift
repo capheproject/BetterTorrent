@@ -16,10 +16,12 @@ struct InspectorView: View {
 
     var body: some View {
         if let t = model.singleSelection {
-            // One scroll view for everything, pinned to the window's height: the Inspector must
-            // never ask for more height than the window has (that pushed the whole window's
-            // content off screen).
-            ScrollView {
+            // Header and tabs stay put above a scroll view that holds only the tab's content.
+            // The header's height is bounded (name limited to 3 lines) and the scroll view may
+            // shrink to nothing, so the Inspector never asks for more height than the window has
+            // (that pushed the whole window's content off screen). The tabs must not sit inside
+            // the scroll view: there, its content container covered them and swallowed clicks.
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(t.displayName)
@@ -38,18 +40,27 @@ struct InspectorView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-
-                    switch tab {
-                    case .general: general(t)
-                    case .files: filesView(t)
-                    case .peers: peersView
-                    case .trackers: trackersView
-                    }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 12)
+
+                ScrollView {
+                    Group {
+                        switch tab {
+                        case .general: general(t)
+                        case .files: filesView(t)
+                        case .peers: peersView
+                        case .trackers: trackersView
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: 0, maxHeight: .infinity)
             }
-            .frame(minHeight: 0, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .task(id: "\(t.id)-\(tab.rawValue)") { await poll(hash: t.id) }
         } else {
             ContentUnavailableView(model.selection.isEmpty ? "No selection" : "\(model.selection.count) torrents selected",
@@ -183,6 +194,7 @@ struct InspectorView: View {
 
     private var trackersView: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
+            if trackers.isEmpty { Text("Loading trackers…").foregroundStyle(.secondary) }
             ForEach(trackers) { tr in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(tr.url).textSelection(.enabled).lineLimit(2)

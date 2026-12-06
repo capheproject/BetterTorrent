@@ -45,6 +45,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--ui-test") {
+            NSApp.setActivationPolicy(.accessory)
+            let out = i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1] : nil
+            Task { @MainActor in
+                NSApp.windows.forEach { $0.orderOut(nil) }
+                exit(await UITest.run(outDir: out))
+            }
+            return
+        }
         if CommandLine.arguments.contains("--smoke-test") {
             NSApp.setActivationPolicy(.prohibited)
             Task { @MainActor in exit(await SmokeTest.run()) }

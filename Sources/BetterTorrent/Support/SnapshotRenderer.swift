@@ -136,6 +136,18 @@ enum SnapshotRenderer {
 
     static let showcaseSelected = "9324a203480e39c1d28e63228e5a1780d6fd788e"
 
+    static func loadShowcaseForTests(into model: AppModel) { loadShowcase(into: model) }
+
+    /// An incremental update like the engine sends every second: speeds and progress change.
+    static func refreshShowcaseForTests(into model: AppModel) {
+        let json = """
+        {"rid": 2, "server_state": {"dl_info_speed": \(Int.random(in: 8_000_000...10_000_000))},
+         "torrents": {"\(showcaseSelected)": {"dlspeed": \(Int.random(in: 6_000_000...8_000_000)),
+                                               "progress": \(Double.random(in: 0.67...0.68))}}}
+        """
+        if let d = try? JSONDecoder().decode(MainData.self, from: Data(json.utf8)) { model.apply(d) }
+    }
+
     private static func loadShowcase(into model: AppModel) {
         let now = Date().timeIntervalSince1970
         func t(_ id: String, _ name: String, _ state: String, progress: Double, size: Int64, dl: Int64 = 0, up: Int64 = 0,

@@ -1,28 +1,19 @@
 # Backlog
 
-## Bugs
-
-### Inspector tabs don't switch (Files, Peers, Trackers)
-*Reported 2026-12-06 · not yet fixed*
-
-**Steps:** select a downloading torrent, Inspector open, click Files, Peers or Trackers.
-
-**What happens:** nothing. General stays selected and its content stays on screen
-(seen with a torrent downloading at 20%).
-
-**Suspects** (`Views/InspectorView.swift`):
-- since the layout fix, the segmented picker sits *inside* the Inspector's `ScrollView`; the
-  scroll view may be taking the click before the picker gets it;
-- the `tab` state may be reset whenever the view is rebuilt: the list refreshes every second,
-  so a click could register and then snap back to General;
-- `.task(id:)` restarts polling on every tab change; check that it doesn't also reset `tab`.
-
-**Fix ideas:** move the header and picker back outside the scroll view, giving them a fixed
-height so the window-height bug can't return; keep the selected tab per torrent in the
-model rather than in view state. Check with a test that clicks the picker, because the
-offscreen snapshots only cover layout.
-
 ## Fixed
+
+### Inspector tabs didn't switch (Files, Peers, Trackers)
+*Reported 2026-12-06 · fixed in 0.2.1*
+
+Cause: since the layout fix in 0.1.0 the tab picker sat inside the Inspector's scroll view,
+and the scroll view's content container covered it, so clicks never reached the tabs. The
+name and tabs now sit above a scroll view that holds only the tab's content; the header's
+height is bounded, so the window-height bug can't return. This also removed the extra gap
+above the Inspector's title.
+
+`BetterTorrent --ui-test [folder]` clicks each tab with real mouse events in an offscreen
+window, replays the engine's once-a-second updates, and fails if a tab doesn't switch or
+switches back.
 
 ### Choose your own accent colour (same as BetterFinder)
 *Requested and done 2026-12-06*
@@ -51,7 +42,5 @@ shows just the name (status label as a tooltip) so names never get squeezed away
 
 ## Ideas
 
-- Inspector content starts a little low under the toolbar in offscreen snapshots; check in
-  the real window.
 - Developer ID signing and notarisation, so downloaded copies open without right-click → Open.
 - Show the `dn=` name from a magnet link while its metadata is being fetched.

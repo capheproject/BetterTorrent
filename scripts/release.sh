@@ -11,6 +11,7 @@ ZIP="build/BetterTorrent-$VERSION-macos-arm64.zip"
 
 scripts/build-app.sh --no-install
 build/BetterTorrent.app/Contents/MacOS/BetterTorrent --smoke-test
+build/BetterTorrent.app/Contents/MacOS/BetterTorrent --ui-test
 rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent build/BetterTorrent.app "$ZIP"
 shasum -a 256 "$ZIP"
