@@ -4,6 +4,9 @@ A calm, native macOS app for BitTorrent. BetterTorrent is a new SwiftUI front en
 **qBittorrent engine**: it runs a headless qBittorrent in the background and talks to it over
 its local Web API, so you get qBittorrent's proven engine without its interface.
 
+<img width="2575" height="1419" alt="bettertorrent" src="https://github.com/user-attachments/assets/e1104d75-62ce-4c21-beaf-4716bdae730b" />
+
+
 - Apple Silicon only, macOS 15 or later (looks best on macOS 26 and 27)
 - Light and dark mode, following the system or set in Settings
 - Everyday things up front: toolbar, sidebar filters, one tidy row per torrent, full menu bar
