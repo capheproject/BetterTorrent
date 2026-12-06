@@ -1,5 +1,27 @@
 # Backlog
 
+## Bugs
+
+### Inspector tabs don't switch (Files, Peers, Trackers)
+*Reported 2026-12-06 · not yet fixed*
+
+**Steps:** select a downloading torrent, Inspector open, click Files, Peers or Trackers.
+
+**What happens:** nothing. General stays selected and its content stays on screen
+(seen with a torrent downloading at 20%).
+
+**Suspects** (`Views/InspectorView.swift`):
+- since the layout fix, the segmented picker sits *inside* the Inspector's `ScrollView`; the
+  scroll view may be taking the click before the picker gets it;
+- the `tab` state may be reset whenever the view is rebuilt: the list refreshes every second,
+  so a click could register and then snap back to General;
+- `.task(id:)` restarts polling on every tab change; check that it doesn't also reset `tab`.
+
+**Fix ideas:** move the header and picker back outside the scroll view, giving them a fixed
+height so the window-height bug can't return; keep the selected tab per torrent in the
+model rather than in view state. Check with a test that clicks the picker, because the
+offscreen snapshots only cover layout.
+
 ## Fixed
 
 ### Main list went blank with the Inspector open on a magnet that had no metadata yet
