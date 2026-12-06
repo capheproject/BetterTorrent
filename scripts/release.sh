@@ -15,5 +15,5 @@ rm -f "$ZIP"
 ditto -c -k --sequesterRsrc --keepParent build/BetterTorrent.app "$ZIP"
 shasum -a 256 "$ZIP"
 
-gh release create "$TAG" "$ZIP" --title "BetterTorrent $VERSION" \
-  ${NOTES:+--notes-file "$NOTES"} ${NOTES:---generate-notes}
+if [ -n "${NOTES:-}" ]; then NOTE_ARGS=(--notes-file "$NOTES"); else NOTE_ARGS=(--generate-notes); fi
+gh release create "$TAG" "$ZIP" --title "BetterTorrent $VERSION" "${NOTE_ARGS[@]}"
