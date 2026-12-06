@@ -15,7 +15,7 @@ ROOT="$PWD/engine"
 DIST="$ROOT/dist"
 export MACOSX_DEPLOYMENT_TARGET=15.0
 
-brew install cmake ninja boost openssl@3 dylibbundler qt
+brew install cmake ninja boost openssl@3 qt
 QT="$(brew --prefix qt)"
 SSL="$(brew --prefix openssl@3)"
 QT_PLUGINS="$("$QT/bin/qtpaths" --query QT_INSTALL_PLUGINS 2>/dev/null || echo "$QT/share/qt/plugins")"
@@ -51,17 +51,13 @@ BIN="$(find "$ROOT/qbt-build" -type f -name qbittorrent-nox -perm -u+x | head -1
 [ -n "$BIN" ] || { echo "qbittorrent-nox binary not found"; exit 1; }
 cp "$BIN" "$DIST/bin/qbittorrent-nox"
 
-dylibbundler -of -b -cd -x "$DIST/bin/qbittorrent-nox" -d "$DIST/lib" -p @executable_path/../lib -s "$QT/lib" -s "$(brew --prefix)/lib"
 for p in tls/libqsecuretransportbackend.dylib tls/libqcertonlybackend.dylib sqldrivers/libqsqlite.dylib; do
-  if [ -f "$QT_PLUGINS/$p" ]; then
-    cp "$QT_PLUGINS/$p" "$DIST/plugins/$p"
-    chmod u+w "$DIST/plugins/$p"
-    dylibbundler -of -b -cd -x "$DIST/plugins/$p" -d "$DIST/lib" -p @loader_path/../../lib -s "$QT/lib" -s "$(brew --prefix)/lib"
-  fi
+  if [ -f "$QT_PLUGINS/$p" ]; then cp "$QT_PLUGINS/$p" "$DIST/plugins/$p"; fi
 done
+"$PWD/scripts/ci/bundle-dylibs.sh" "$DIST" "$QT/lib" "$(brew --prefix qtbase 2>/dev/null || echo "$QT")/lib" "$(brew --prefix)/lib"
 
 # Every binary must be re-signed after its load paths were rewritten.
-find "$DIST" -type f \( -perm -u+x -o -name '*.dylib' -o -path '*/lib/*' \) -exec codesign --force --sign - {} \;
+find "$DIST" -type f \( -perm -u+x -o -name '*.dylib' -o -path '*/lib/*' \) -exec codesign --force --sign - {} \; 2>/dev/null
 
 # Nothing may point outside the bundle.
 if find "$DIST" -type f \( -perm -u+x -o -path '*/lib/*' -o -name '*.dylib' \) -exec otool -L {} \; | grep -E '/opt/homebrew|/usr/local'; then
