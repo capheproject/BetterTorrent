@@ -49,6 +49,15 @@ enum SnapshotRenderer {
                 failures += await render(model: model, dark: true, sizes: steps, to: file)
             }
         }
+        // Showcase shots (README, posts): a busy, realistic library of freely licensed torrents.
+        loadShowcase(into: model)
+        model.showInspector = true
+        model.selection = [showcaseSelected]
+        for dark in [true, false] {
+            let file = out.appendingPathComponent("showcase-\(dark ? "dark" : "light").png")
+            failures += await render(model: model, dark: dark, sizes: [CGSize(width: 1320, height: 660)], to: file)
+        }
+
         print(failures == 0 ? "All sizes fit." : "\(failures) size(s) did not fit.")
         return failures == 0 ? 0 : 1
         return 0
@@ -87,6 +96,52 @@ enum SnapshotRenderer {
         window.orderOut(nil)
         window.close()
         return ok ? 0 : 1
+    }
+
+    static let showcaseSelected = "9324a203480e39c1d28e63228e5a1780d6fd788e"
+
+    private static func loadShowcase(into model: AppModel) {
+        let now = Date().timeIntervalSince1970
+        func t(_ id: String, _ name: String, _ state: String, progress: Double, size: Int64, dl: Int64 = 0, up: Int64 = 0,
+               eta: Int = 8640000, ratio: Double = 0, seeds: Int = 0, swarm: Int = 0, leechs: Int = 0, cat: String = "",
+               ago: Double) -> String {
+            """
+            "\(id)": {"name": "\(name)", "state": "\(state)", "progress": \(progress), "size": \(size),
+              "completed": \(Int64(Double(size) * progress)), "dlspeed": \(dl), "upspeed": \(up), "eta": \(eta),
+              "ratio": \(ratio), "num_seeds": \(seeds), "num_complete": \(swarm), "num_leechs": \(leechs),
+              "num_incomplete": \(leechs * 3), "uploaded": \(Int64(Double(size) * ratio)), "category": "\(cat)",
+              "save_path": "/Users/me/Downloads", "added_on": \(now - ago), "completion_on": \(progress >= 1 ? now - ago / 2 : -1)}
+            """
+        }
+        let torrents = [
+            t(showcaseSelected, "ubuntu-26.10-desktop-arm64.iso", "downloading", progress: 0.672, size: 6_227_702_579,
+              dl: 7_340_032, up: 312_000, eta: 312, ratio: 0.08, seeds: 52, swarm: 1840, leechs: 9, cat: "Linux", ago: 900),
+            t("092690ed103d850cd045e7060a0a2af811546655", "Sintel (2010) 4K — Blender Open Movie", "downloading",
+              progress: 0.284, size: 4_617_089_843, dl: 2_202_009, up: 98_000, eta: 1505, ratio: 0.02, seeds: 31, swarm: 410,
+              leechs: 6, cat: "Open Movies", ago: 1500),
+            t("c0a210e3b5f5d2c7ca7bf80bdfc428cefea4c073", "debian-13.2.0-arm64-DVD-1.iso", "queuedDL", progress: 0,
+              size: 3_909_091_328, cat: "Linux", ago: 2000),
+            t("a026f249f40d1bfd587d223a1cfb6990c0a8ea2d", "Fedora-Workstation-Live-45-aarch64", "uploading", progress: 1,
+              size: 2_576_980_378, up: 1_677_721, ratio: 2.41, swarm: 220, leechs: 4, cat: "Linux", ago: 90_000),
+            t("71ac95010dab7c3d4c8c7ac25a5d59a2295686d5", "Big Buck Bunny (2008) 1080p", "uploading", progress: 1,
+              size: 928_670_754, up: 412_000, ratio: 5.87, swarm: 980, leechs: 2, cat: "Open Movies", ago: 400_000),
+            t("9c18ab1f98e4b6cb72e30b1080e735a310fb6108", "Apollo 11 — Mission Audio (NASA, public domain)", "uploading",
+              progress: 1, size: 1_847_591_731, up: 96_000, ratio: 1.12, swarm: 64, cat: "Archives", ago: 700_000),
+            t("0a5e69fcc8b7517b4397f31d95bfce295a444fc0", "Prelinger Archives — Selected Shorts", "stoppedDL", progress: 0.14,
+              size: 8_912_896_000, cat: "Archives", ago: 1_200_000),
+        ]
+        let json = """
+        {"rid": 1, "full_update": true,
+         "server_state": {"dl_info_speed": 9542041, "up_info_speed": 2499721, "free_space_on_disk": 442381631488},
+         "categories": {"Linux": {"name": "Linux"}, "Open Movies": {"name": "Open Movies"}, "Archives": {"name": "Archives"}},
+         "torrents": {\(torrents.joined(separator: ","))}}
+        """
+        if let d = try? JSONDecoder().decode(MainData.self, from: Data(json.utf8)) {
+            model.apply(d)
+        } else {
+            print("showcase data did not decode")
+        }
+        model.engineState = .running
     }
 
     private static func loadSample(into model: AppModel) {
