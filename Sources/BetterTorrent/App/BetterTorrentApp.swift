@@ -12,7 +12,7 @@ struct BetterTorrentApp: App {
         Window("BetterTorrent", id: "main") {
             ContentView()
                 .environment(model)
-                .tint(.btAccent)
+                .accentTinted()
                 .frame(minWidth: 720, minHeight: 420)
                 .onChange(of: appearance, initial: true) { _, v in Appearance.apply(v) }
         }
@@ -22,7 +22,7 @@ struct BetterTorrentApp: App {
         Settings {
             SettingsView()
                 .environment(model)
-                .tint(.btAccent)
+                .accentTinted()
         }
 
         MenuBarExtra(isInserted: $showMenuBarSpeed) {
@@ -51,7 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         NSApp.setActivationPolicy(.regular)
-        Task { @MainActor in AppModel.shared.start() }
+        Task { @MainActor in
+            AppIconController.shared.start()
+            AppModel.shared.start()
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

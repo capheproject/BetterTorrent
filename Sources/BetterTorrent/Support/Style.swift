@@ -19,27 +19,31 @@ enum Appearance {
     }
 }
 
-private func adaptive(light: NSColor, dark: NSColor) -> Color {
-    Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-    })
-}
-
 private func rgb(_ hex: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
 }
 
 extension Color {
-    /// Forest green; lifted in dark mode so it stays readable.
-    static let btAccent = adaptive(light: rgb(0x2E7D5B), dark: rgb(0x4FB286))
-    static let btSeeding = adaptive(light: rgb(0x2563A8), dark: rgb(0x5A9BE0))
-    static let btFinished = adaptive(light: rgb(0x4A6B55), dark: rgb(0x8FB39A))
-    static let btError = adaptive(light: rgb(0xB3261E), dark: rgb(0xF2766B))
+    /// The user's accent (Settings → General), forest green by default. Reading it inside a
+    /// view's body makes the view follow changes.
+    @MainActor static var btAccent: Color { AccentStore.shared.color }
+
+    /// Blue, unless the accent is itself blue (Ocean): then green, so Seeding and Downloading
+    /// never look the same.
+    @MainActor static var btSeeding: Color {
+        if let h = Accent.hue(of: AccentStore.shared.hex), abs(h - 212) < 22 {
+            return adaptiveColor(light: Accent.defaultLight, dark: Accent.defaultDark)
+        }
+        return adaptiveColor(light: rgb(0x2563A8), dark: rgb(0x5A9BE0))
+    }
+
+    static let btFinished = adaptiveColor(light: rgb(0x4A6B55), dark: rgb(0x8FB39A))
+    static let btError = adaptiveColor(light: rgb(0xB3261E), dark: rgb(0xF2766B))
 }
 
 extension TorrentStatus {
-    var color: Color {
+    @MainActor var color: Color {
         switch self {
         case .downloading, .metadata: .btAccent
         case .seeding: .btSeeding

@@ -13,6 +13,7 @@ enum SnapshotRenderer {
         let out = URL(fileURLWithPath: outDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let model = AppModel.shared
+        AccentStore.shared.preview(AccentPreset.defaultHex)   // the saved choice must not change the shots
         loadSample(into: model)
 
         let scenarios: [(String, Bool, Set<String>)] = [
@@ -38,7 +39,7 @@ enum SnapshotRenderer {
         let sizes: [(String, [CGSize])] = [
             ("min-720x472", [CGSize(width: 720, height: 472)]),
             ("900x520", [CGSize(width: 900, height: 520)]),
-            ("1500x950", [CGSize(width: 1500, height: 950)]),
+            ("1400x900", [CGSize(width: 1400, height: 900)]),
             ("resize-1400x900-to-720x472", [CGSize(width: 1400, height: 900), CGSize(width: 720, height: 472)]),
             ("resize-720x472-to-1000x800", [CGSize(width: 720, height: 472), CGSize(width: 1000, height: 800)]),
         ]
@@ -58,6 +59,17 @@ enum SnapshotRenderer {
             failures += await render(model: model, dark: dark, sizes: [CGSize(width: 1320, height: 660)], to: file)
         }
 
+        // Accent colours: the showcase in a few presets (Ocean also checks Seeding turns green),
+        // and the app icon in every preset.
+        for (name, hex, dark) in [("ocean", "#3478F6", false), ("bloom", "#E8546A", true), ("sun", "#E0A82E", false),
+                                  ("graphite", "#7D7D85", true)] {
+            AccentStore.shared.preview(hex)
+            let file = out.appendingPathComponent("accent-\(name)-\(dark ? "dark" : "light").png")
+            failures += await render(model: model, dark: dark, sizes: [CGSize(width: 1320, height: 660)], to: file)
+        }
+        AccentStore.shared.preview(AccentPreset.defaultHex)
+        writeIconSheet(to: out.appendingPathComponent("accent-icons.png"))
+
         print(failures == 0 ? "All sizes fit." : "\(failures) size(s) did not fit.")
         return failures == 0 ? 0 : 1
         return 0
@@ -72,7 +84,7 @@ enum SnapshotRenderer {
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let root = ContentView().environment(model).tint(.btAccent).frame(minWidth: 720, minHeight: 420)
+        let root = ContentView().environment(model).accentTinted().frame(minWidth: 720, minHeight: 420)
         let host = NSHostingView(rootView: root)
         host.sceneBridgingOptions = [.toolbars, .title]
         window.contentView = host
@@ -96,6 +108,30 @@ enum SnapshotRenderer {
         window.orderOut(nil)
         window.close()
         return ok ? 0 : 1
+    }
+
+    /// Every preset's app icon side by side, named underneath.
+    private static func writeIconSheet(to file: URL) {
+        let cell = 220, n = AccentPreset.all.count
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cell * n, pixelsHigh: cell + 40,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let g = NSGraphicsContext(bitmapImageRep: rep) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = g
+        NSColor(white: 0.93, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: cell * n, height: cell + 40).fill()
+        for (i, p) in AccentPreset.all.enumerated() {
+            if let icon = AppIconRenderer.render(size: cell, tile: Accent.iconTile(for: p.hex)) {
+                g.cgContext.draw(icon, in: CGRect(x: i * cell, y: 40, width: cell, height: cell))
+            }
+            let label = NSAttributedString(string: p.name, attributes: [.font: NSFont.systemFont(ofSize: 20, weight: .medium),
+                                                                       .foregroundColor: NSColor.darkGray])
+            label.draw(at: NSPoint(x: CGFloat(i * cell) + (CGFloat(cell) - label.size().width) / 2, y: 10))
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: file)
+        print("wrote \(file.lastPathComponent)")
     }
 
     static let showcaseSelected = "9324a203480e39c1d28e63228e5a1780d6fd788e"

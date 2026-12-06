@@ -21,6 +21,8 @@ struct GeneralSettings: View {
             }
             .pickerStyle(.segmented)
 
+            AccentPicker()
+
             Section {
                 Toggle("Open BetterTorrent at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
@@ -73,6 +75,37 @@ struct GeneralSettings: View {
         Task {
             try? await NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "magnet")
             refreshMagnetHandler()
+        }
+    }
+}
+
+/// Accent colour: BetterTorrent's green, BetterFinder's palette, or any colour. The app's
+/// tint, status colours and icon follow it.
+struct AccentPicker: View {
+    var body: some View {
+        let store = AccentStore.shared
+        let custom = Binding<Color>(
+            get: { store.pickerColor },
+            set: { store.set(NSColor($0).hexString) })
+        Section("Accent color") {
+            HStack(spacing: 0) {
+                ForEach(AccentPreset.all) { p in
+                    Button { store.set(p.hex) } label: {
+                        Circle()
+                            .fill(Accent.color(for: p.hex))
+                            .frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(Color.primary, lineWidth: store.hex == p.hex ? 2 : 0).padding(-3))
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(p.name)
+                    .accessibilityLabel(p.name)
+                    .accessibilityAddTraits(store.hex == p.hex ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+            ColorPicker("Custom color", selection: custom, supportsOpacity: false)
         }
     }
 }
