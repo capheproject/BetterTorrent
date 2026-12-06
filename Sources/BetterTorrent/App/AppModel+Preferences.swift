@@ -2,6 +2,24 @@ import SwiftUI
 
 /// Engine preferences, edited from Settings and saved to the engine in small debounced batches.
 extension AppModel {
+    /// Without a separate folder for unfinished downloads, unfinished files get qBittorrent's
+    /// ".!qB" extension so they can't be mistaken for complete ones. With a separate folder the
+    /// location already says it, so the extension is turned off.
+    func markIncompleteFilesIfNeeded() {
+        guard let separate = prefs["temp_path_enabled"]?.bool, hasPref("incomplete_files_ext") else { return }
+        if prefs["incomplete_files_ext"]?.bool != !separate {
+            setPref("incomplete_files_ext", .bool(!separate))
+        }
+    }
+
+    var separateIncompleteFolder: Binding<Bool> {
+        Binding(get: { self.prefs["temp_path_enabled"]?.bool ?? false },
+                set: { on in
+                    self.setPref("temp_path_enabled", .bool(on))
+                    self.markIncompleteFilesIfNeeded()
+                })
+    }
+
     func loadPrefs() async {
         guard let client else { return }
         if let p = try? await client.preferences() { prefs = p }

@@ -92,15 +92,19 @@ struct TorrentRow: View {
                 .background(s.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(torrent.name)
-                        .fontWeight(.semibold)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    Text(s.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(s.color)
+                // Name and status label when there's room; in a narrow list just the name (the
+                // coloured icon still shows the state), so names never get squeezed away.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        name
+                        Spacer(minLength: 8)
+                        Text(s.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(s.color)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    name.help(s.label)
                 }
                 ProgressBar(value: torrent.progress, color: s.color)
                 Text(details)
@@ -118,10 +122,17 @@ struct TorrentRow: View {
             }
             .buttonStyle(.plain)
             .help(torrent.isStopped ? "Resume" : "Pause")
-            .accessibilityLabel(torrent.isStopped ? "Resume \(torrent.name)" : "Pause \(torrent.name)")
+            .accessibilityLabel(torrent.isStopped ? "Resume \(torrent.displayName)" : "Pause \(torrent.displayName)")
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 4)
+    }
+
+    private var name: some View {
+        Text(torrent.displayName)
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 
     private var details: String {

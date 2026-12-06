@@ -5,6 +5,7 @@ struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = "system"
     @AppStorage(SettingsKey.showMenuBarSpeed) private var showMenuBarSpeed = false
     @AppStorage(SettingsKey.notifyOnFinish) private var notifyOnFinish = true
+    @Environment(AppModel.self) private var model
     @AppStorage(SettingsKey.dockBadge) private var dockBadge = true
     @AppStorage(SettingsKey.confirmRemove) private var confirmRemove = true
     @ViewState private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -26,7 +27,14 @@ struct GeneralSettings: View {
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.secondary) }
                 Toggle("Show speed in the menu bar", isOn: $showMenuBarSpeed)
                 Toggle("Notify me when a download finishes", isOn: $notifyOnFinish)
-                Toggle("Show active downloads on the Dock icon", isOn: $dockBadge)
+                    .onChange(of: notifyOnFinish) { _, on in
+                        if on { Task { await model.requestNotificationPermission() } }
+                    }
+                Toggle("Show download speed on the Dock icon", isOn: $dockBadge)
+                    .onChange(of: dockBadge) { _, on in
+                        model.updateDockBadge()
+                        if on { Task { await model.requestNotificationPermission() } }
+                    }
                 Toggle("Ask before removing a torrent", isOn: $confirmRemove)
             }
 

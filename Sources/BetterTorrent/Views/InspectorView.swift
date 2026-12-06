@@ -16,39 +16,40 @@ struct InspectorView: View {
 
     var body: some View {
         if let t = model.singleSelection {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t.name)
-                        .font(.headline)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("\(t.status.label) · \(Fmt.percent(t.progress))")
-                        .font(.caption)
-                        .foregroundStyle(t.status.color)
-                }
-                .padding([.horizontal, .top], 16)
-                .padding(.bottom, 12)
-
-                Picker("Section", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(.horizontal, 14)
-
-                ScrollView {
-                    Group {
-                        switch tab {
-                        case .general: general(t)
-                        case .files: filesView(t)
-                        case .peers: peersView
-                        case .trackers: trackersView
-                        }
+            // One scroll view for everything, pinned to the window's height: the Inspector must
+            // never ask for more height than the window has (that pushed the whole window's
+            // content off screen).
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t.displayName)
+                            .font(.headline)
+                            .lineLimit(3)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                            .help(t.displayName)
+                        Text("\(t.status.label) · \(Fmt.percent(t.progress))")
+                            .font(.caption)
+                            .foregroundStyle(t.status.color)
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Picker("Section", selection: $tab) {
+                        ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    switch tab {
+                    case .general: general(t)
+                    case .files: filesView(t)
+                    case .peers: peersView
+                    case .trackers: trackersView
+                    }
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(minHeight: 0, maxHeight: .infinity)
             .task(id: "\(t.id)-\(tab.rawValue)") { await poll(hash: t.id) }
         } else {
             ContentUnavailableView(model.selection.isEmpty ? "No selection" : "\(model.selection.count) torrents selected",
@@ -86,13 +87,21 @@ struct InspectorView: View {
             info("Category", t.category.isEmpty ? "None" : t.category)
             info("Added", Fmt.date(t.addedOn))
             info("Completed", Fmt.date(t.completionOn))
-            info("Save path", t.savePath)
+            info("Save path", Fmt.path(t.savePath))
             if let pieces = props["pieces_num"]?.int, let size = props["piece_size"]?.int, pieces > 0 {
                 info("Pieces", "\(pieces) × \(Fmt.bytes(size))")
             }
             if let comment = props["comment"]?.string, !comment.isEmpty { info("Comment", comment) }
             if let by = props["created_by"]?.string, !by.isEmpty { info("Created by", by) }
-            info("Info hash", t.id)
+            GridRow {
+                Text("Info hash").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                Text(t.id)
+                    .font(.system(.caption, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .help(t.id)
+            }
         }
         .font(.callout)
     }
@@ -100,7 +109,11 @@ struct InspectorView: View {
     private func info(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-            Text(value).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(value)
+                .lineLimit(1...3)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .help(value)
         }
     }
 
@@ -110,7 +123,10 @@ struct InspectorView: View {
 
     private func filesView(_ t: Torrent) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            if files.isEmpty { Text("Loading files…").foregroundStyle(.secondary) }
+            if files.isEmpty {
+                Text(t.status == .metadata ? "Files appear once the torrent's info has been fetched." : "Loading files…")
+                    .foregroundStyle(.secondary)
+            }
             ForEach(files) { f in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline) {

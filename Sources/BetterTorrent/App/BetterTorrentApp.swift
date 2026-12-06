@@ -36,6 +36,15 @@ struct BetterTorrentApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A bare `swift run` binary starts as a background process; make it a regular app.
+        if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+            NSApp.setActivationPolicy(.accessory)
+            let out = CommandLine.arguments[i + 1]
+            Task { @MainActor in
+                NSApp.windows.forEach { $0.orderOut(nil) }
+                exit(await SnapshotRenderer.run(outDir: out))
+            }
+            return
+        }
         if CommandLine.arguments.contains("--smoke-test") {
             NSApp.setActivationPolicy(.prohibited)
             Task { @MainActor in exit(await SmokeTest.run()) }

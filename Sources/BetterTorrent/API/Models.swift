@@ -81,6 +81,11 @@ struct Torrent: Identifiable, Hashable, Sendable {
         if let c = r["completion_on"]?.double, c > 0 { completionOn = Date(timeIntervalSince1970: c) }
     }
 
+    /// A magnet link without a name shows its hash until the metadata arrives; show something readable instead.
+    var displayName: String {
+        name.isEmpty || name.lowercased() == id.lowercased() ? "Magnet link \(id.prefix(8))…" : name
+    }
+
     /// qBittorrent 5 uses stopped*, 4.x used paused*.
     var isStopped: Bool { state.hasPrefix("stopped") || state.hasPrefix("paused") }
     var isComplete: Bool { progress >= 1 }

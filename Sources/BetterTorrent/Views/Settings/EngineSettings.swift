@@ -11,7 +11,12 @@ struct DownloadSettings: View {
                 LabeledContent("Save new downloads to") {
                     FolderField(path: model.prefString("save_path"))
                 }
-                Toggle("Keep unfinished downloads in a separate folder", isOn: model.prefBool("temp_path_enabled"))
+                Toggle(isOn: model.separateIncompleteFolder) {
+                    Text("Keep unfinished downloads in a separate folder")
+                    Text(model.prefs["temp_path_enabled"]?.bool == true
+                         ? "Files move to your downloads folder when they finish."
+                         : "Unfinished files end in “.!qB” until they finish, so you can tell them apart.")
+                }
                 if model.prefs["temp_path_enabled"]?.bool == true {
                     LabeledContent("Unfinished downloads") { FolderField(path: model.prefString("temp_path")) }
                 }

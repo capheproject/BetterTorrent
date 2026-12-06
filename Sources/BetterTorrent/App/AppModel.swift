@@ -71,9 +71,8 @@ final class AppModel {
                 rid = 0
                 startPolling()
                 await loadPrefs()
-                if notifyOnFinish, Bundle.main.bundleIdentifier != nil {
-                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                }
+                markIncompleteFilesIfNeeded()
+                await requestNotificationPermission()
             } catch {
                 engineState = .failed(error.localizedDescription)
             }
@@ -113,7 +112,7 @@ final class AppModel {
         }
     }
 
-    private func apply(_ d: MainData) {
+    func apply(_ d: MainData) {
         if d.full_update == true {
             raw = [:]
             serverRaw = [:]
@@ -150,7 +149,7 @@ final class AppModel {
             for t in torrents where done.contains(t.id) && !known.contains(t.id) {
                 let content = UNMutableNotificationContent()
                 content.title = "Download finished"
-                content.body = t.name
+                content.body = t.displayName
                 content.sound = .default
                 UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: t.id, content: content, trigger: nil))
             }
@@ -158,9 +157,17 @@ final class AppModel {
         knownComplete = done
     }
 
-    private func updateDockBadge() {
-        let n = torrents.filter { LibraryFilter.downloading.matches($0) }.count
-        NSApp?.dockTile.badgeLabel = dockBadge && n > 0 ? String(n) : nil
+    /// Live download speed on the Dock icon, e.g. "8.4M". macOS only draws Dock badges for apps
+    /// that have notification permission including badges (see requestNotificationPermission).
+    func updateDockBadge() {
+        let label = dockBadge && dlSpeed > 0 ? Fmt.compactSpeed(dlSpeed) : nil
+        if NSApp?.dockTile.badgeLabel != label { NSApp?.dockTile.badgeLabel = label }
+    }
+
+    /// Asks once for alerts (download finished) and badges (Dock speed). macOS remembers the answer.
+    func requestNotificationPermission() async {
+        guard Bundle.main.bundleIdentifier != nil, notifyOnFinish || dockBadge else { return }
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
     }
 
     // MARK: Derived
@@ -225,7 +232,7 @@ final class AppModel {
     func requestRemove(_ hashes: [String], deleteFiles: Bool = false) {
         guard !hashes.isEmpty else { return }
         if confirmRemove || deleteFiles {
-            let names = torrents.filter { hashes.contains($0.id) }.map(\.name)
+            let names = torrents.filter { hashes.contains($0.id) }.map(\.displayName)
             removeRequest = RemoveRequest(hashes: hashes, names: names, deleteFiles: deleteFiles)
         } else {
             remove(hashes, deleteFiles: false)

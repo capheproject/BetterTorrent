@@ -28,6 +28,10 @@ enum SmokeTest {
             let prefs = try await c.preferences()
             check(prefs["web_ui_address"]?.string == "127.0.0.1", "Web API bound to 127.0.0.1 only")
             check(prefs["save_path"]?.string != nil, "preferences readable (save_path)")
+            check(prefs["incomplete_files_ext"]?.bool != nil && prefs["temp_path_enabled"]?.bool != nil,
+                  "incomplete-file preferences present")
+            try await c.setPreferences(["incomplete_files_ext": .bool(true)])
+            check(try await c.preferences()["incomplete_files_ext"]?.bool == true, "incomplete files get .!qB")
 
             var d = try await c.mainData(rid: 0)
             check(d.full_update == true, "sync/maindata full update")

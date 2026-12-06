@@ -82,6 +82,14 @@ enum Fmt {
 
     static func percent(_ p: Double) -> String { "\(Int((p * 100).rounded(.down)))%" }
 
+    /// Short speed for the Dock badge: "512K", "8.4M", "23M".
+    static func compactSpeed(_ bytesPerSecond: Int64) -> String {
+        let kb = Double(bytesPerSecond) / 1000
+        if kb < 1000 { return "\(max(1, Int(kb.rounded())))K" }
+        let mb = kb / 1000
+        return mb < 10 ? String(format: "%.1fM", mb) : "\(Int(mb.rounded()))M"
+    }
+
     /// "/Users/me/Downloads" → "~/Downloads"
     static func path(_ path: String) -> String {
         let home = NSHomeDirectory()
