@@ -133,12 +133,15 @@ final class AppModel {
             categories.removeAll { removed.contains($0) }
         }
         if let s = d.server_state { serverRaw.merge(s) { _, new in new } }
-        dlSpeed = serverRaw["dl_info_speed"]?.int ?? 0
-        upSpeed = serverRaw["up_info_speed"]?.int ?? 0
         freeSpace = serverRaw["free_space_on_disk"]?.int ?? 0
 
         torrents = raw.map { Torrent(id: $0.key, raw: $0.value) }
             .sorted { $0.addedOn != $1.addedOn ? $0.addedOn > $1.addedOn : $0.name < $1.name }
+        // Totals are the sum of the torrents' own speeds, so they always add up to the rows.
+        // (The engine's dl_info_speed/up_info_speed also count protocol overhead and are sampled
+        // at a different moment, so they never quite matched.)
+        dlSpeed = torrents.reduce(0) { $0 + $1.dlspeed }
+        upSpeed = torrents.reduce(0) { $0 + $1.upspeed }
         noticeCompletions()
         updateDockBadge()
     }
