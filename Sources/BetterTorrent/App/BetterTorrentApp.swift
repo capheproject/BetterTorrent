@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 
 @main
 struct BetterTorrentApp: App {
@@ -51,6 +52,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 NSApp.windows.forEach { $0.orderOut(nil) }
                 exit(await UITest.run(outDir: out))
+            }
+            return
+        }
+        if CommandLine.arguments.contains("--notification-status") {
+            NSApp.setActivationPolicy(.prohibited)
+            Task { @MainActor in
+                let s = await UNUserNotificationCenter.current().notificationSettings()
+                func name(_ v: UNNotificationSetting) -> String {
+                    switch v { case .enabled: "enabled"; case .disabled: "disabled"; case .notSupported: "notSupported"; @unknown default: "unknown" }
+                }
+                let auth: String = switch s.authorizationStatus {
+                case .notDetermined: "notDetermined"; case .denied: "denied"; case .authorized: "authorized"
+                case .provisional: "provisional"; case .ephemeral: "ephemeral"; @unknown default: "unknown"
+                }
+                print("bundle id: \(Bundle.main.bundleIdentifier ?? "none")")
+                print("authorization: \(auth)")
+                print("badges: \(name(s.badgeSetting))   alerts: \(name(s.alertSetting))   sounds: \(name(s.soundSetting))")
+                print("dockBadge setting: \(UserDefaults.standard.object(forKey: SettingsKey.dockBadge).map { "\($0)" } ?? "unset (default on)")")
+                exit(0)
             }
             return
         }

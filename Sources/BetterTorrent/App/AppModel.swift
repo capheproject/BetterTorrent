@@ -157,17 +157,17 @@ final class AppModel {
         knownComplete = done
     }
 
-    /// Live download speed on the Dock icon, e.g. "8.4M". macOS only draws Dock badges for apps
-    /// that have notification permission including badges (see requestNotificationPermission).
+    /// Live download speed on the Dock icon, e.g. "8.4M". Drawn into the Dock tile by the app
+    /// (DockSpeedTile) rather than as a Dock badge: macOS hides badges for apps whose
+    /// notifications are off, and the speed shouldn't depend on that.
     func updateDockBadge() {
-        let label = dockBadge && dlSpeed > 0 ? Fmt.compactSpeed(dlSpeed) : nil
-        if NSApp?.dockTile.badgeLabel != label { NSApp?.dockTile.badgeLabel = label }
+        DockSpeedTile.show(dockBadge && dlSpeed > 0 ? Fmt.compactSpeed(dlSpeed) : nil)
     }
 
-    /// Asks once for alerts (download finished) and badges (Dock speed). macOS remembers the answer.
+    /// Asks once for permission to notify when downloads finish. macOS remembers the answer.
     func requestNotificationPermission() async {
-        guard Bundle.main.bundleIdentifier != nil, notifyOnFinish || dockBadge else { return }
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        guard Bundle.main.bundleIdentifier != nil, notifyOnFinish else { return }
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 
     // MARK: Derived

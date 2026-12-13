@@ -69,6 +69,7 @@ enum SnapshotRenderer {
         }
         AccentStore.shared.preview(AccentPreset.defaultHex)
         writeIconSheet(to: out.appendingPathComponent("accent-icons.png"))
+        writeDockTiles(to: out.appendingPathComponent("dock-speed.png"))
 
         print(failures == 0 ? "All sizes fit." : "\(failures) size(s) did not fit.")
         return failures == 0 ? 0 : 1
@@ -129,6 +130,37 @@ enum SnapshotRenderer {
                                                                        .foregroundColor: NSColor.darkGray])
             label.draw(at: NSPoint(x: CGFloat(i * cell) + (CGFloat(cell) - label.size().width) / 2, y: 10))
         }
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: file)
+        print("wrote \(file.lastPathComponent)")
+    }
+
+    /// The Dock icon with the speed pill, in a few accents and speeds, at Dock size and large.
+    private static func writeDockTiles(to file: URL) {
+        let cases: [(String, String)] = [(AccentPreset.defaultHex, "9.5M"), ("#E8546A", "512K"), ("#3478F6", "23M"),
+                                         ("#E0A82E", "1.2M")]
+        let big = 256, small = 64, gap = 24
+        let width = cases.count * (big + gap) + gap, height = big + small + gap * 3
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0),
+              let g = NSGraphicsContext(bitmapImageRep: rep) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = g
+        NSColor(white: 0.82, alpha: 1).setFill()   // roughly a light Dock
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        let original = NSApp.applicationIconImage
+        for (i, (hex, speed)) in cases.enumerated() {
+            AccentStore.shared.preview(hex)
+            if let cg = AppIconRenderer.render(size: 512, tile: Accent.iconTile(for: hex)) {
+                NSApp.applicationIconImage = NSImage(cgImage: cg, size: NSSize(width: 512, height: 512))
+            }
+            let x = gap + i * (big + gap)
+            DockSpeedTile.draw(text: speed, in: NSRect(x: x, y: small + gap * 2, width: big, height: big))
+            DockSpeedTile.draw(text: speed, in: NSRect(x: x + (big - small) / 2, y: gap, width: small, height: small))
+        }
+        NSApp.applicationIconImage = original
+        AccentStore.shared.preview(AccentPreset.defaultHex)
         NSGraphicsContext.restoreGraphicsState()
         try? rep.representation(using: .png, properties: [:])?.write(to: file)
         print("wrote \(file.lastPathComponent)")

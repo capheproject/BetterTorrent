@@ -1,5 +1,6 @@
 import SwiftUI
 import ServiceManagement
+import UserNotifications
 
 struct GeneralSettings: View {
     @AppStorage(SettingsKey.appearance) private var appearance = "system"
@@ -11,6 +12,7 @@ struct GeneralSettings: View {
     @ViewState private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @ViewState private var magnetHandler = ""
     @ViewState private var loginError: String?
+    @ViewState private var notificationsBlocked = false
 
     var body: some View {
         Form {
@@ -30,13 +32,19 @@ struct GeneralSettings: View {
                 Toggle("Show speed in the menu bar", isOn: $showMenuBarSpeed)
                 Toggle("Notify me when a download finishes", isOn: $notifyOnFinish)
                     .onChange(of: notifyOnFinish) { _, on in
-                        if on { Task { await model.requestNotificationPermission() } }
+                        if on { Task { await model.requestNotificationPermission(); await refreshNotificationsBlocked() } }
                     }
+                if notifyOnFinish && notificationsBlocked {
+                    HStack {
+                        Text("Notifications are turned off for BetterTorrent in System Settings.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Open Notification Settings") { openNotificationSettings() }
+                            .controlSize(.small)
+                    }
+                }
                 Toggle("Show download speed on the Dock icon", isOn: $dockBadge)
-                    .onChange(of: dockBadge) { _, on in
-                        model.updateDockBadge()
-                        if on { Task { await model.requestNotificationPermission() } }
-                    }
+                    .onChange(of: dockBadge) { _, _ in model.updateDockBadge() }
                 Toggle("Ask before removing a torrent", isOn: $confirmRemove)
             }
 
@@ -53,6 +61,23 @@ struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: refreshMagnetHandler)
+        .task { await refreshNotificationsBlocked() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await refreshNotificationsBlocked() }
+        }
+    }
+
+    private func refreshNotificationsBlocked() async {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        notificationsBlocked = settings.authorizationStatus == .denied
+    }
+
+    private func openNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func setLaunchAtLogin(_ on: Bool) {

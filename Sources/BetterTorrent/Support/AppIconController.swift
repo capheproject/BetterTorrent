@@ -27,7 +27,8 @@ final class AppIconController {
         let isDefault = hex == AccentPreset.defaultHex
         let image = isDefault ? nil : AppIconRenderer.render(size: 1024, tile: Accent.iconTile(for: hex))
             .map { NSImage(cgImage: $0, size: NSSize(width: 512, height: 512)) }
-        NSApp.applicationIconImage = image   // nil restores the bundle's icon; the Dock badge stays on top
+        NSApp.applicationIconImage = image   // nil restores the bundle's icon
+        DockSpeedTile.iconChanged()
 
         let bundlePath = Bundle.main.bundlePath
         guard bundlePath.hasSuffix(".app"), FileManager.default.isWritableFile(atPath: bundlePath) else { return }
